@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buku Induk Digital - SDN Majaengka Wetan VIII</title>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root { --primary: #1e3a8a; --secondary: #3b82f6; --bg: #f1f5f9; --glass: rgba(255, 255, 255, 0.95); --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1); --border: #e2e8f0; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: var(--bg); color: #334155; line-height: 1.6; }
+        
+        .header { background: var(--primary); color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow); flex-wrap: wrap; gap: 10px; }
+        .header h1 { font-size: 1.2rem; text-align: center; flex: 1; }
+        .header p { font-size: 0.8rem; opacity: 0.8; text-align: center; width: 100%; }
+        .cloud-status { font-size: 0.8rem; background: rgba(255,255,255,0.2); padding: 8px 15px; border-radius: 20px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .dot-live { width: 8px; height: 8px; background: #4ade80; border-radius: 50%; animation: blink 1.5s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        .toolbar { background: white; padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; gap: 15px; align-items: center; flex-wrap: wrap; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .toolbar select, .toolbar input { padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
+        .toolbar label { font-weight: bold; font-size: 0.9rem; color: #475569; }
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 5px; }
+        .btn-primary { background: var(--secondary); color: white; }
+        .btn-primary:hover { background: #2563eb; }
+        .btn-print { background: #059669; color: white; margin-left: auto; }
+        .btn-print:hover { background: #047857; }
+        .btn-danger { background: #ef4444; color: white; width: 100%; margin-top: 20px; padding: 10px; border-radius: 8px; border: none; cursor: pointer; font-weight: bold; }
+
+        .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; display: grid; grid-template-columns: 350px 1fr; gap: 20px; }
+        
+        .panel-list { background: var(--glass); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); height: fit-content; position: sticky; top: 20px; }
+        .search-input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 15px; }
+        .list-siswa { max-height: 500px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        .list-siswa::-webkit-scrollbar { width: 6px; }
+        .list-siswa::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .item-siswa { padding: 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; transition: 0.2s; font-size: 0.9rem; }
+        .item-siswa:hover, .item-siswa.active { background: #eff6ff; border-color: var(--secondary); color: var(--primary); font-weight: bold; }
+
+        .panel-detail { background: var(--glass); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+        .tab-nav { display: flex; background: #f8fafc; border-bottom: 2px solid var(--border); overflow-x: auto; }
+        .tab-btn { padding: 12px 10px; border: none; background: none; font-size: 0.8rem; font-weight: 600; color: #64748b; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: white; }
+        .tab-content { display: none; padding: 25px; }
+        .tab-content.active { display: block; }
+        
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group.full-width { grid-column: span 2; }
+        .form-group label { font-size: 0.85rem; font-weight: 600; color: #475569; margin-bottom: 4px; }
+        .form-group input, .form-group select, .form-group textarea { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; }
+        .form-group textarea { resize: vertical; font-family: inherit; }
+        .form-group input:focus { outline: none; border-color: var(--secondary); }
+        .section-title { font-size: 1.1rem; color: var(--primary); margin-bottom: 15px; padding-bottom: 5px; border-bottom: 1px solid #e2e8f0; }
+        .sub-title { font-size: 0.95rem; font-weight: bold; color: #0369a1; margin: 15px 0 10px 0; }
+        .empty-state { text-align: center; padding: 50px 20px; color: #94a3b8; }
+
+        .table-nilai { width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 0.9rem; }
+        .table-nilai th, .table-nilai td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; vertical-align: top; }
+        .table-nilai th { background: var(--primary); color: white; font-size: 0.85rem; }
+        .inp-mapel { width: 100%; padding: 6px; border: 1px solid transparent; background: transparent; font-family: inherit; font-size: 0.9rem; transition: 0.2s; border-radius: 4px; }
+        .inp-mapel:focus { outline: none; border-color: var(--secondary); background: #eff6ff; }
+        .inp-angka { width: 50px; text-align: center; font-weight: bold; -moz-appearance: textfield; }
+        .inp-angka::-webkit-outer-spin-button, .inp-angka::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; } 
+        .inp-textarea { min-height: 50px; resize: vertical; }
+        .btn-sm { padding: 6px 10px; font-size: 0.8rem; border: none; border-radius: 4px; cursor: pointer; color: white; font-weight: bold; }
+        .btn-del { background: #ef4444; } .btn-del:hover { background: #dc2626; }
+        .btn-add-mapel { background: #3b82f6; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.9rem; margin-bottom: 10px; }
+        .btn-add-mapel:hover { background: #2563eb; }
+        .semester-info { background: #eff6ff; padding: 10px 15px; border-radius: 8px; border-left: 4px solid var(--secondary); margin-bottom: 20px; font-size: 0.9rem; color: #1e3a8a; font-weight: bold;}
+
+        /* ========================= KOP DAN CETAK RESMI ========================= */
+        @media print {
+            body { background: white; }
+            .header, .toolbar, .panel-list, .tab-nav, .btn-danger, .btn-sm, .btn-add-mapel, .semester-info { display: none !important; }
+            .container { display: block; margin: 0; padding: 0; max-width: 100%; }
+            .panel-detail { box-shadow: none; border: none; }
+            .tab-content { display: block !important; padding: 0; page-break-after: always; }
+            
+            .form-group { flex-direction: row; margin-bottom: 5px; border-bottom: 1px dotted #ccc; }
+            .form-group label { width: 280px; font-size: 12pt; color: black; font-family: 'Times New Roman', serif; }
+            .form-group input, .form-group select, .form-group textarea { 
+                border: none !important; background: transparent !important; 
+                width: 100%; font-size: 12pt; font-family: 'Times New Roman', serif; padding: 2px; color: black;
+            }
+            
+            .section-title, .sub-title { color: black; font-family: 'Times New Roman', serif; border-bottom: 2px solid black; margin-top: 20px; font-size: 12pt; }
+            
+            .table-nilai th, .table-nilai td { border: 1px solid black; padding: 8px; font-family: 'Times New Roman', serif; font-size: 11pt; }
+            .table-nilai input, .table-nilai textarea { border: none !important; font-family: 'Times New Roman', serif; font-size: 11pt; padding: 0; color: black;}
+            td { color: black; }
+            
+            .ttd-box { display: flex; justify-content: space-between; margin-top: 50px; font-family: 'Times New Roman', serif; font-size: 12pt; color: black; }
+
+            /* KOP SURAT RESMI SAAT DICETAK */
+            .kop-surat {
+                text-align: center; 
+                font-family: 'Times New Roman', serif; 
+                margin-bottom: 20px; 
+                border-bottom: 3px double black; 
+                padding-bottom: 15px;
+            }
+            .kop-surat h2 { font-size: 16pt; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 5px; color: black; }
+            .kop-surat h3 { font-size: 14pt; font-weight: normal; color: black; margin-bottom: 10px; }
+            .kop-surat p { font-size: 10pt; color: black; margin: 0; line-height: 1.4; }
+        }
+        .ttd-box { display: none; } 
+        .kop-surat { display: none; } /* Tersembunyi di layar, muncul saat cetak */
+        /* ========================= AKHIR CETAK ========================= */
+
+        @media (max-width: 900px) { .container { grid-template-columns: 1fr; } .panel-list { position: static; } .form-grid { grid-template-columns: 1fr; } .form-group.full-width { grid-column: span 1; } }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div style="width: 100%;">
+        <h1>SD NEGERI MAJAENGKA WETAN VIII</h1>
+        <p>Sistem Buku Induk Digital & Arsip Kurikulum Merdeka</p>
+    </div>
+    <div class="cloud-status"><div class="dot-live"></div> Cloud Sync</div>
+</div>
+
+<div class="toolbar">
+    <div>
+        <label>Tahun Ajaran:</label>
+        <select id="selectTA" onchange="pindahFolder()">
+            <option value="2023/2024">2023/2024</option><option value="2024/2025">2024/2025</option>
+            <option value="2025/2026" selected>2025/2026</option><option value="2026/2027">2026/2027</option>
+            <option value="2027/2028">2027/2028</option><option value="2028/2029">2028/2029</option>
+            <option value="2029/2030">2029/2030</option>
+        </select>
+    </div>
+    <div>
+        <label>Kelas:</label>
+        <select id="selectKelas" onchange="pindahFolder()">
+            <option value="1A">1A</option><option value="1B">1B</option><option value="2A">2A</option><option value="2B">2B</option>
+            <option value="3A">3A</option><option value="3B">3B</option><option value="4A">4A</option><option value="4B">4B</option>
+            <option value="5A">5A</option><option value="5B">5B</option><option value="6A">6A</option><option value="6B">6B</option>
+        </select>
+    </div>
+    <div>
+        <label>Semester:</label>
+        <select id="selectSemester" onchange="renderForm()">
+            <option value="1 (Ganjil)">1 (Ganjil)</option>
+            <option value="2 (Genap)">2 (Genap)</option>
+        </select>
+    </div>
+    <button class="btn btn-primary" onclick="tambahSiswaBaru()">+ Tambah Siswa Baru</button>
+    <button class="btn btn-print" onclick="window.print()">🖨️ Cetak Buku Induk</button>
+</div>
+
+<div class="container">
+    <div class="panel-list">
+        <h3 style="margin-bottom: 10px;">Daftar Arsip Siswa</h3>
+        <input type="text" id="searchGlobal" class="search-input" placeholder="Cari NIS / Nama..." onkeyup="renderList()">
+        <div id="listSiswaContainer" class="list-siswa"><div class="empty-state"><p>Memuat data...</p></div></div>
+    </div>
+
+    <div class="panel-detail" id="printArea">
+        <div id="formArea">
+            <div class="empty-state" style="padding: 100px 20px;">
+                <h2 style="color:#cbd5e1;">Pilih Siswa untuk Mengisi Data</h2>
+                <p style="font-size: 0.9rem; margin-top:10px;">Atau langsung klik "Cetak" untuk mencetak blangko kosong.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = { apiKey: "AIzaSyALlqrZH0ZfYfQNC3lCj2B3yREys1dGD9Q", authDomain: "ku-induk-digital.firebaseapp.com", databaseURL: "https://ku-induk-digital-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "ku-induk-digital", storageBucket: "ku-induk-digital.firebasestorage.app", messagingSenderId: "747560142859", appId: "1:747560142859:web:4bc02069712f37c9dedf0e", measurementId: "G-G2147D67ML" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let dbSiswa = {};
+    let activeNIS = null;
+    let activeFolderRef = null; 
+    let isLocalUpdate = false; 
+    let saveTimeout; 
+
+    function cetak(val) {
+        if(val === '' || val === null || val === undefined) return '------------------------';
+        return val;
+    }
+
+    function getSelectedPath() {
+        const ta = document.getElementById('selectTA').value.replace('/', '_');
+        const kelas = document.getElementById('selectKelas').value;
+        return `arsip_siswa/${ta}/${kelas}`;
+    }
+
+    function pindahFolder() {
+        activeNIS = null;
+        if(activeFolderRef) activeFolderRef.off(); 
+        activeFolderRef = db.ref(getSelectedPath());
+        activeFolderRef.on('value', (snapshot) => {
+            if (isLocalUpdate) { isLocalUpdate = false; return; }
+            dbSiswa = snapshot.val() || {};
+            renderList();
+            if(!activeNIS) {
+                document.getElementById('formArea').innerHTML = `<div class="empty-state" style="padding: 100px 20px;"><h2 style="color:#cbd5e1;">Pilih Siswa untuk Mengisi Data</h2><p style="font-size: 0.9rem; margin-top:10px;">Atau langsung klik "Cetak" untuk melihat blangko.</p></div>`;
+            }
+        });
+    }
+
+    function renderList() {
+        const container = document.getElementById('listSiswaContainer');
+        const keyword = document.getElementById('searchGlobal').value.toLowerCase();
+        const filteredKeys = Object.keys(dbSiswa).filter(nis => dbSiswa[nis].identitas.nama.toLowerCase().includes(keyword) || nis.includes(keyword));
+        if(filteredKeys.length === 0) { container.innerHTML = `<div class="empty-state"><p>Kosong.</p></div>`; return; }
+        container.innerHTML = filteredKeys.map(nis => `<div class="item-siswa ${activeNIS === nis ? 'active' : ''}" onclick="loadSiswa('${nis}')"><strong>${nis}</strong> - ${dbSiswa[nis].identitas.nama}</div>`).join('');
+    }
+
+    function templateData(nis) {
+        return {
+            identitas: { nis, nisn: '', nama: '', namaPanggilan: '', tempatLahir: '', tglLahir: '', jk: '', agama: '', wargaNegara: 'WNI', anakKe: '', jmlSaudaraKandung: '', bahasaRumah: '' },
+            fisikTinggal: { alamatLengkap: '', rtRw: '', kelDesa: '', kec: '', kabKota: '', telpRumah: '', jarakKeSekolah: '', transportasi: '', statusTinggal: '' },
+            kesehatan: { golDarah: '-', penyakitKhusus: '-', kelainanJasmani: '-' },
+            orangTua: { ayah: { nama: '', pendidikan: '', pekerjaan: '', penghasilan: '', telp: '' }, ibu: { nama: '', pendidikan: '', pekerjaan: '', penghasilan: '', telp: '' }, wali: { nama: '', hubKeluarga: '', telp: '' } },
+            penerimaan: { asalSekolah: '', noSttbIjazah: '', tglDiterima: '', kelasDiterima: document.getElementById('selectKelas').value },
+            perkembangan: {
+                nilaiMapel: [
+                    { id: 'mapel_1', nama: 'Pendidikan Agama & Budi Pekerti', nilai: '', deskripsi: '' },
+                    { id: 'mapel_2', nama: 'Pendidikan Pancasila (PPKn)', nilai: '', deskripsi: '' },
+                    { id: 'mapel_3', nama: 'Bahasa Indonesia', nilai: '', deskripsi: '' },
+                    { id: 'mapel_4', nama: 'Matematika', nilai: '', deskripsi: '' },
+                    { id: 'mapel_5', nama: 'IPAS (IPA & IPS)', nilai: '', deskripsi: '' },
+                    { id: 'mapel_6', nama: 'Seni dan Budaya', nilai: '', deskripsi: '' },
+                    { id: 'mapel_7', nama: 'PJOK', nilai: '', deskripsi: '' },
+                    { id: 'mapel_8', nama: 'Muatan Lokal', nilai: '', deskripsi: '' }
+                ],
+                profilPancasila: '', ekskul: '', rekamFisik: { tb: '', bb: '', gigi: '', mataTelinga: '' }, keputusan: '' 
+            },
+            kelulusan: { statusAkhir: 'Belum Lulus/Dikeluarkan', noIjazah: '' }
+        };
+    }
+
+    function tambahSiswaBaru() {
+        const nis = prompt("Masukkan NIS Baru untuk kelas ini:");
+        if(!nis || dbSiswa[nis]) { if(dbSiswa[nis]) alert("NIS sudah ada di kelas ini!"); return; }
+        db.ref(getSelectedPath() + '/' + nis).set(templateData(nis));
+        activeNIS = nis;
+    }
+
+    function loadSiswa(nis) { activeNIS = nis; renderList(); renderForm(); }
+    function hapusSiswa() { if(confirm("Hapus arsip ini secara permanen dari cloud?")) { db.ref(getSelectedPath() + '/' + activeNIS).remove(); activeNIS = null; } }
+
+    function tambahMapelBaru() {
+        const s = dbSiswa[activeNIS];
+        const newId = 'mapel_' + Date.now(); 
+        s.perkembangan.nilaiMapel.push({ id: newId, nama: '', nilai: '', deskripsi: '' });
+        updateCloud('perkembangan/nilaiMapel', s.perkembangan.nilaiMapel);
+    }
+
+    function hapusMapel(mapelId) {
+        if(!confirm('Hapus mata pelajaran ini?')) return;
+        const s = dbSiswa[activeNIS];
+        s.perkembangan.nilaiMapel = s.perkembangan.nilaiMapel.filter(m => m.id !== mapelId);
+        updateCloud('perkembangan/nilaiMapel', s.perkembangan.nilaiMapel);
+    }
+
+    function ketikMapel(mapelId, field, value) {
+        const s = dbSiswa[activeNIS];
+        const index = s.perkembangan.nilaiMapel.findIndex(m => m.id === mapelId);
+        if (index !== -1) {
+            s.perkembangan.nilaiMapel[index][field] = value;
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => {
+                isLocalUpdate = true; 
+                db.ref(getSelectedPath() + '/' + activeNIS + '/perkembangan/nilaiMapel').set(s.perkembangan.nilaiMapel);
+            }, 500);
+        }
+    }
+
+    function renderForm() {
+        const s = dbSiswa[activeNIS]; if(!s) return;
+        const i=s.identitas, f=s.fisikTinggal, k=s.kesehatan, a=s.orangTua.ayah, ib=s.orangTua.ibu, w=s.orangTua.wali, p=s.penerimaan, d=s.perkembangan, l=s.kelulusan;
+        const ta = document.getElementById('selectTA').value;
+        const kelas = document.getElementById('selectKelas').value;
+        const sem = document.getElementById('selectSemester').value;
+
+        const inp = (path, val, type='text') => `<input type="${type}" value="${val || ''}" onchange="updateCloud('${path}', this.value)">`;
+        const sel = (path, val, opts) => `<select onchange="updateCloud('${path}', this.value)">${opts.map(o=>`<option ${val===o?'selected':''}>${o}</option>`).join('')}</select>`;
+        const txa = (path, val) => `<textarea rows="3" onchange="updateCloud('${path}', this.value)">${val || ''}</textarea>`;
+
+        const rowMapel = (m) => {
+            return `<tr>
+                <td><input type="text" class="inp-mapel" value="${m.nama}" placeholder="Ketik nama mapel..." oninput="ketikMapel('${m.id}', 'nama', this.value)"></td>
+                <td style="text-align:center"><input type="number" class="inp-mapel inp-angka" value="${m.nilai}" oninput="ketikMapel('${m.id}', 'nilai', this.value)"></td>
+                <td><textarea class="inp-mapel inp-textarea" placeholder="Tulis deskripsi capaian..." oninput="ketikMapel('${m.id}', 'deskripsi', this.value)">${m.deskripsi}</textarea></td>
+                <td style="text-align:center;"><button class="btn-sm btn-del" onclick="hapusMapel('${m.id}')">Hapus</button></td>
+            </tr>`;
+        };
+
+        document.getElementById('formArea').innerHTML = `
+            <!-- KOP SURAT RESMI (Hanya muncul saat dicetak) -->
+            <div class="kop-surat">
+                <h2>SD NEGERI MAJAENGKA WETAN VIII</h2>
+                <h3>BUKU INDUK SISWA</h3>
+                <p>Tahun Ajaran: ${ta} | Semester: ${sem} | Kelas: ${kelas}<br>
+                Kecamatan Majalengka, Kabupaten Majalengka, Provinsi Jawa Barat</p>
+            </div>
+
+            <!-- JUDUL DI LAYAR HP/KOMPUTER -->
+            <div style="text-align:center; margin-bottom:20px; font-family: 'Times New Roman'; color:var(--primary);" class="judul-layar">
+                <h2 style="font-size: 1.5rem; text-transform: uppercase; letter-spacing: 1px;">SD NEGERI MAJAENGKA WETAN VIII</h2>
+                <h3 style="font-weight: normal;">BUKU INDUK SISWA</h3>
+                <p style="font-size: 0.9rem; color: #475569;">TAHUN AJARAN ${ta} - SEMESTER ${sem} - KELAS ${kelas}</p>
+            </div>
+
+            <div class="tab-nav">
+                <button class="tab-btn active" onclick="switchTab(event, 'tab1')">1. Identitas</button>
+                <button class="tab-btn" onclick="switchTab(event, 'tab2')">2. Tinggal & Kesehatan</button>
+                <button class="tab-btn" onclick="switchTab(event, 'tab3')">3. Orang Tua</button>
+                <button class="tab-btn" onclick="switchTab(event, 'tab4')">4. Penerimaan</button>
+                <button class="tab-btn" onclick="switchTab(event, 'tab5')">5. Perkembangan SD</button>
+                <button class="tab-btn" onclick="switchTab(event, 'tab6')">6. Kelulusan</button>
+            </div>
+
+            <div id="tab1" class="tab-content active">
+                <div class="section-title">A. Data Pribadi</div>
+                <div class="form-grid">
+                    <div class="form-group"><label>NIS</label>${inp('identitas/nis', i.nis)}</div>
+                    <div class="form-group"><label>NISN</label>${inp('identitas/nisn', i.nisn)}</div>
+                    <div class="form-group full-width"><label>Nama Lengkap (Sesuai Akta)</label>${inp('identitas/nama', i.nama)}</div>
+                    <div class="form-group"><label>Tempat, Tanggal Lahir</label>${inp('identitas/tempatLahir', i.tempatLahir)} ${inp('identitas/tglLahir', i.tglLahir, 'date')}</div>
+                    <div class="form-group"><label>Jenis Kelamin</label>${sel('identitas/jk', i.jk, ['', 'Laki-laki', 'Perempuan'])}</div>
+                    <div class="form-group"><label>Agama</label>${inp('identitas/agama', i.agama)}</div>
+                    <div class="form-group"><label>Anak Ke-</label>${inp('identitas/anakKe', i.anakKe, 'number')}</div>
+                    <div class="form-group"><label>Jml Saudara Kandung</label>${inp('identitas/jmlSaudaraKandung', i.jmlSaudaraKandung, 'number')}</div>
+                </div>
+                <div class="ttd-box"><div>Orang Tua/Wali,</div><div>Siswa yang bersangkutan,</div></div>
+            </div>
+
+            <div id="tab2" class="tab-content">
+                <div class="section-title">B. Tempat Tinggal & Kesehatan</div>
+                <div class="form-grid">
+                    <div class="form-group full-width"><label>Alamat Lengkap</label>${inp('fisikTinggal/alamatLengkap', f.alamatLengkap)}</div>
+                    <div class="form-group"><label>RT/RW, Kel/Desa</label>${inp('fisikTinggal/rtRw', f.rtRw)} ${inp('fisikTinggal/kelDesa', f.kelDesa)}</div>
+                    <div class="form-group"><label>Kecamatan, Kab/Kota</label>${inp('fisikTinggal/kec', f.kec)} ${inp('fisikTinggal/kabKota', f.kabKota)}</div>
+                    <div class="form-group"><label>No. Telp Rumah</label>${inp('fisikTinggal/telpRumah', f.telpRumah)}</div>
+                    <div class="form-group"><label>Jarak ke Sekolah & Transportasi</label>${inp('fisikTinggal/jarakKeSekolah', f.jarakKeSekolah)} ${inp('fisikTinggal/transportasi', f.transportasi)}</div>
+                    <div class="form-group"><label>Status Tinggal</label>${sel('fisikTinggal/statusTinggal', f.statusTinggal, ['', 'Bersama Orang Tua', 'Menumpang Kerabat', 'Kos/Asrama'])}</div>
+                </div>
+                <div class="sub-title">Data Kesehatan</div>
+                <div class="form-grid">
+                    <div class="form-group"><label>Golongan Darah</label>${sel('kesehatan/golDarah', k.golDarah, ['-','A','B','AB','O'])}</div>
+                    <div class="form-group"><label>Penyakit Khusus</label>${inp('kesehatan/penyakitKhusus', k.penyakitKhusus)}</div>
+                    <div class="form-group full-width"><label>Kelainan Jasmani</label>${inp('kesehatan/kelainanJasmani', k.kelainanJasmani)}</div>
+                </div>
+                <div class="ttd-box"><div>Orang Tua/Wali,</div><div>Kepala Sekolah,</div></div>
+            </div>
+
+            <div id="tab3" class="tab-content">
+                <div class="section-title">C. Data Orang Tua / Wali</div>
+                <div class="sub-title">Ayah Kandung</div>
+                <div class="form-grid">
+                    <div class="form-group"><label>Nama Ayah</label>${inp('orangTua/ayah/nama', a.nama)}</div>
+                    <div class="form-group"><label>Pendidikan Terakhir</label>${inp('orangTua/ayah/pendidikan', a.pendidikan)}</div>
+                    <div class="form-group"><label>Pekerjaan</label>${inp('orangTua/ayah/pekerjaan', a.pekerjaan)}</div>
+                    <div class="form-group"><label>Penghasilan/Bulan</label>${inp('orangTua/ayah/penghasilan', a.penghasilan)}</div>
+                    <div class="form-group"><label>No. HP Aktif</label>${inp('orangTua/ayah/telp', a.telp)}</div>
+                </div>
+                <div class="sub-title">Ibu Kandung</div>
+                <div class="form-grid">
+                    <div class="form-group"><label>Nama Ibu</label>${inp('orangTua/ibu/nama', ib.nama)}</div>
+                    <div class="form-group"><label>Pendidikan Terakhir</label>${inp('orangTua/ibu/pendidikan', ib.pendidikan)}</div>
+                    <div class="form-group"><label>Pekerjaan</label>${inp('orangTua/ibu/pekerjaan', ib.pekerjaan)}</div>
+                    <div class="form-group"><label>Penghasilan/Bulan</label>${inp('orangTua/ibu/penghasilan', ib.penghasilan)}</div>
+                    <div class="form-group"><label>No. HP Aktif</label>${inp('orangTua/ibu/telp', ib.telp)}</div>
+                </div>
+                <div class="sub-title">Wali</div>
+                <div class="form-grid">
+                    <div class="form-group"><label>Nama Wali</label>${inp('orangTua/wali/nama', w.nama)}</div>
+                    <div class="form-group"><label>Hub. Keluarga</label>${inp('orangTua/wali/hubKeluarga', w.hubKeluarga)}</div>
+                    <div class="form-group"><label>No. HP Wali</label>${inp('orangTua/wali/telp', w.telp)}</div>
+                </div>
+            </div>
+
+            <div id="tab4" class="tab-content">
+                <div class="section-title">D. Riwayat Pendidikan & Penerimaan</div>
+                <div class="form-grid">
+                    <div class="form-group full-width"><label>Asal Sekolah</label>${inp('penerimaan/asalSekolah', p.asalSekolah)}</div>
+                    <div class="form-group"><label>No. STTB / Ijazah</label>${inp('penerimaan/noSttbIjazah', p.noSttbIjazah)}</div>
+                    <div class="form-group"><label>Tgl Diterima di Sekolah Ini</label>${inp('penerimaan/tglDiterima', p.tglDiterima, 'date')}</div>
+                    <div class="form-group"><label>Diterima di Kelas</label>${inp('penerimaan/kelasDiterima', p.kelasDiterima)}</div>
+                </div>
+                <div class="ttd-box"><div>Kepala Sekolah Asal,</div><div>Kepala Sekolah Penerima,</div></div>
+            </div>
+
+            <div id="tab5" class="tab-content">
+                <div class="section-title">E. Perkembangan Akademik, Karakter & Fisik SD</div>
+                <div class="semester-info">Sedang Mengisi Data Untuk: <strong>SEMESTER ${sem}</strong></div>
+                <button class="btn-add-mapel" onclick="tambahMapelBaru()">+ Tambah Mata Pelajaran Baru</button>
+
+                <table class="table-nilai">
+                    <thead>
+                        <tr>
+                            <th style="width:25%">Mata Pelajaran</th>
+                            <th style="text-align:center; width:10%">Nilai</th>
+                            <th>Capaian Kompetensi / Deskripsi</th>
+                            <th style="text-align:center; width:10%">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${d.nilaiMapel.map(m => rowMapel(m)).join('')}
+                    </tbody>
+                </table>
+
+                <div class="sub-title">Profil Pelajar Pancasila & Karakter</div>
+                <div class="form-group full-width"><label>(Kebersihan diri, kejujuran, kemandirian, kerja sama)</label><textarea rows="3" onchange="updateCloud('perkembangan/profilPancasila', this.value)">${d.profilPancasila}</textarea></div>
+                <div class="sub-title">Ekstrakurikuler (Pramuka Siaga & Pilihan)</div>
+                <div class="form-group full-width"><textarea rows="2" onchange="updateCloud('perkembangan/ekskul', this.value)">${d.ekskul}</textarea></div>
+                <div class="sub-title">Kondisi Kesehatan Fisik (Rekam Medis)</div>
+                <div class="form-grid">
+                    <div class="form-group"><label>Tinggi Badan (cm)</label>${inp('perkembangan/rekamFisik/tb', d.rekamFisik.tb, 'number')}</div>
+                    <div class="form-group"><label>Berat Badan (kg)</label>${inp('perkembangan/rekamFisik/bb', d.rekamFisik.bb, 'number')}</div>
+                    <div class="form-group"><label>Kesehatan Gigi</label>${inp('perkembangan/rekamFisik/gigi', d.rekamFisik.gigi)}</div>
+                    <div class="form-group"><label>Penglihatan & Pendengaran</label>${inp('perkembangan/rekamFisik/mataTelinga', d.rekamFisik.mataTelinga)}</div>
+                </div>
+
+                ${sem === '2 (Genap)' ? `
+                <div class="sub-title">KEPUTUSAN AKHIR TAHUN AJARAN</div>
+                <div class="form-group full-width" style="margin-top:10px; border: 2px solid black; padding: 15px; background: #fff;">
+                    <label style="font-size: 1rem; margin-bottom: 10px;">Berdasarkan hasil yang dicapai pada semester 1 dan 2, siswa ditetapkan:</label>
+                    <textarea rows="2" style="font-weight: bold; font-size: 1.1rem;" onchange="updateCloud('perkembangan/keputusan', this.value)">${d.keputusan}</textarea>
+                </div>
+                ` : '<p style="color:red; font-style:italic; margin-top:15px;">*Keputusan kenaikan kelas hanya diisi pada Semester 2 (Genap).</p>'}
+                
+                <div class="ttd-box"><div>Wali Kelas,</div><div>Kepala Sekolah,</div></div>
+            </div>
+
+            <div id="tab6" class="tab-content">
+                <div class="section-title">F. Kelulusan / Mutasi Keluar</div>
+                <div class="form-grid">
+                    <div class="form-group"><label>Status Akhir</label>${sel('kelulusan/statusAkhir', l.statusAkhir, ['Belum Lulus/Dikeluarkan', 'Lulus', 'Mutasi Keluar', 'Drop Out/Mengundurkan Diri'])}</div>
+                    ${l.statusAkhir === 'Lulus' ? `
+                        <div class="form-group"><label>Tanggal Kelulusan</label>${inp('kelulusan/tglKelulusan', l.tglKelulusan, 'date')}</div>
+                        <div class="form-group full-width"><label>Nomor Ijazah</label>${inp('kelulusan/noIjazah', l.noIjazah)}</div>
+                    ` : `
+                        <div class="form-group"><label>Alasan Keluar</label>${inp('kelulusan/alasanKeluar', l.alasanKeluar)}</div>
+                        <div class="form-group"><label>Tgl Keluar</label>${inp('kelulusan/tglMutasiKeluar', l.tglMutasiKeluar, 'date')}</div>
+                    `}
+                </div>
+                <div class="ttd-box"><div>Wali Kelas,</div><div>Kepala Sekolah,</div></div>
+            </div>
+
+            <button class="btn-danger" onclick="hapusSiswa()">⚠️ MUSNAHKAN ARSIP INI DARI CLOUD</button>
+        `;
+    }
+
+    function updateCloud(path, value) { db.ref(getSelectedPath() + '/' + activeNIS + '/' + path).set(value); }
+
+    function switchTab(e, tabId) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+        document.getElementById(tabId).classList.add('active');
+    }
+
+    window.onload = pindahFolder;
+</script>
+
+</body>
+</html>
